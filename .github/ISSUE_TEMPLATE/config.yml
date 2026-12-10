@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Email the developer
+    url: mailto:hello@junaith.dev?subject=Result%20Jecker%20feedback
+    about: For anything private, or if you don't have a GitHub account.
+  - name: Download the app
+    url: https://resultjecker.junaith.dev
+    about: Latest version and install steps.
