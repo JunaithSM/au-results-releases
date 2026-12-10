@@ -121,8 +121,6 @@
   dialog.give { border: none; border-radius: 22px; padding: 0; width: min(420px, calc(100vw - 32px)); background: var(--card); color: var(--ink); box-shadow: 0 24px 60px rgba(0,0,0,.35); }
   dialog.give::backdrop { background: rgba(0,0,0,.55); }
   .give-in { padding: 26px 24px 20px; }
-  .give-started { display: flex; align-items: center; gap: 10px; font: 600 .95rem var(--body); color: var(--pass); margin-bottom: 14px; }
-  .give-started svg { width: 20px; height: 20px; flex: none; }
   .give h2 { font-size: 1.45rem; margin-bottom: 6px; }
   .give p { margin: 0 0 18px; color: var(--ink-soft); font-size: .98rem; }
   .amount { display: flex; align-items: center; border: 2px solid var(--ink); border-radius: 14px; padding: 4px 14px; font: 800 2rem var(--display); }
@@ -134,15 +132,14 @@
   .presets button[aria-pressed="true"] { background: var(--ink); color: var(--paper); border-color: var(--ink); }
   .give-pay { display: flex; justify-content: center; width: 100%; background: var(--red); border-color: var(--red); color: #fff; padding: 14px; font-size: 1.05rem; }
   .give-pay[aria-disabled="true"] { opacity: .4; pointer-events: none; }
-  .give-qr { display: grid; grid-template-columns: 112px 1fr; gap: 16px; align-items: center; }
+  .give-qr { margin-bottom: 16px; display: grid; grid-template-columns: 112px 1fr; gap: 16px; align-items: center; }
   .give-qr .qr { width: 112px; height: 112px; }
   .give-qr span { color: var(--ink-soft); font-size: .95rem; }
   .give-skip { display: block; width: 100%; margin-top: 10px; border: none; background: none; color: var(--ink-soft); font: 600 1rem var(--body); padding: 12px; cursor: pointer; }
   .give-skip:hover { color: var(--ink); }
   .give h2:focus { outline: none; }
-  .give-pay.only-phone { display: none; }
   .only-desk { display: grid; }
-  @media (max-width: 820px), (pointer: coarse) { .only-desk { display: none; } .give-pay.only-phone { display: flex; } }
+  @media (max-width: 820px), (pointer: coarse) { .only-desk { display: none; } }
 
   footer { background: var(--black); color: #9a9fb0; padding: 40px 0; font-size: .92rem; }
   footer .wrap { display: flex; justify-content: space-between; gap: 24px; flex-wrap: wrap; }
@@ -287,12 +284,8 @@
 
 <dialog class="give" id="give" aria-labelledby="give-h">
   <form method="dialog" class="give-in">
-    <div class="give-started" role="status">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>
-      Your download has started
-    </div>
-    <h2 id="give-h" tabindex="-1" autofocus>Support Result Jecker?</h2>
-    <p>The app is free and stays free. If you'd like, send a small amount over UPI. You can change it, or skip.</p>
+    <h2 id="give-h" tabindex="-1" autofocus>Before you download</h2>
+    <p>Result Jecker is free. If you'd like to support it, send a small amount over UPI. Change it to 0 to just download.</p>
     <label class="amount" for="give-amount">₹<input id="give-amount" type="number" inputmode="numeric" min="0" max="100000" step="1" value="5" aria-label="Amount in rupees"></label>
     <div class="presets" role="group" aria-label="Quick amounts">
       <button type="button" data-v="5" aria-pressed="true">₹5</button>
@@ -300,12 +293,12 @@
       <button type="button" data-v="20" aria-pressed="false">₹20</button>
       <button type="button" data-v="50" aria-pressed="false">₹50</button>
     </div>
-    <a class="btn give-pay only-phone" id="give-pay" href="#">Pay ₹5 with UPI</a>
     <div class="give-qr only-desk">
       <div class="qr"><img src="upi-qr.svg" alt="UPI QR code for smohammedjunaith@oksbi" width="100" height="100"></div>
       <span id="give-qr-text">Scan with any UPI app and enter ₹5.</span>
     </div>
-    <button class="give-skip" value="skip">No thanks</button>
+    <button class="btn give-pay" type="button" id="give-go">Pay ₹5 and download</button>
+    <button class="give-skip" type="button" id="give-skip">Download without donating</button>
   </form>
 </dialog>
 
@@ -326,37 +319,50 @@
     })
     .catch(function () {});
 
-  // Donation sheet: opens beside the download, never in front of it.
+  // Asked before the download: pay any amount (default ₹5) and download, or just download.
   (function () {
     var dlg = document.getElementById("give");
-    if (!dlg || !dlg.showModal) return;
+    var dl = document.getElementById("download");
+    if (!dlg || !dlg.showModal) return;   // very old browser: the button just downloads
     var input = document.getElementById("give-amount");
-    var pay = document.getElementById("give-pay");
+    var go = document.getElementById("give-go");
     var qrText = document.getElementById("give-qr-text");
     var presets = dlg.querySelectorAll(".presets button");
+    var phone = window.matchMedia("(max-width: 820px), (pointer: coarse)");
+    function amount() { return Math.max(0, Math.floor(Number(input.value) || 0)); }
     function update() {
-      var v = Math.max(0, Math.floor(Number(input.value) || 0));
-      presets.forEach(function (b) { b.setAttribute("aria-pressed", String(Number(b.dataset.v) === v && input.value !== "")); });
-      if (v > 0) {
-        pay.textContent = "Pay ₹" + v + " with UPI";
-        pay.href = "upi://pay?pa=smohammedjunaith@oksbi&pn=Mohammed%20Junaith&cu=INR&tn=Result%20Jecker&am=" + v;
-        pay.removeAttribute("aria-disabled");
-        qrText.textContent = "Scan with any UPI app and enter ₹" + v + ".";
-      } else {
-        pay.textContent = "Enter an amount to pay";
-        pay.setAttribute("aria-disabled", "true");
-        pay.removeAttribute("href");
-        qrText.textContent = "Scan with any UPI app and enter any amount.";
-      }
+      var v = amount();
+      presets.forEach(function (b) { b.setAttribute("aria-pressed", String(input.value !== "" && Number(b.dataset.v) === v)); });
+      // on a PC the payment is the QR scan, so the button only downloads
+      var paying = v > 0 && phone.matches;
+      go.textContent = paying ? "Pay ₹" + v + " and download" : "Download";
+      document.getElementById("give-skip").hidden = !paying;
+      qrText.textContent = v > 0 ? "Scan with any UPI app and enter ₹" + v + "." : "Scan with any UPI app to send any amount.";
+    }
+    function startDownload() {
+      var a = document.createElement("a");
+      a.href = dl.href; a.rel = "noopener";
+      document.body.appendChild(a); a.click(); a.remove();
     }
     input.addEventListener("input", update);
     presets.forEach(function (b) { b.addEventListener("click", function () { input.value = b.dataset.v; update(); }); });
-    pay.addEventListener("click", function () { setTimeout(function () { dlg.close(); }, 400); });
-    dlg.addEventListener("click", function (e) { if (e.target === dlg) dlg.close(); });
-    document.getElementById("download").addEventListener("click", function () {
-      // the link itself starts the download; the sheet only opens next to it
-      setTimeout(function () { input.value = "5"; update(); dlg.showModal(); }, 150);
+    go.addEventListener("click", function () {
+      var v = amount();
+      startDownload();
+      dlg.close();
+      if (v > 0 && phone.matches) {
+        setTimeout(function () {
+          location.href = "upi://pay?pa=smohammedjunaith@oksbi&pn=Mohammed%20Junaith&cu=INR&tn=Result%20Jecker&am=" + v;
+        }, 600);
+      }
     });
+    document.getElementById("give-skip").addEventListener("click", function () { startDownload(); dlg.close(); });
+    dlg.addEventListener("click", function (e) { if (e.target === dlg) dlg.close(); });
+    dl.addEventListener("click", function (e) {
+      e.preventDefault();
+      input.value = "5"; update(); dlg.showModal();
+    });
+    phone.addEventListener && phone.addEventListener("change", update);
     update();
   })();
 
